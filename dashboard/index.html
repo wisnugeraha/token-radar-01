@@ -12,7 +12,7 @@
     <span class="mark" aria-hidden="true">◉</span>
     <div>
       <h1>TOKEN RADAR</h1>
-      <p class="sub">Pre-token protocols, ranked by implied value — model <strong>radar-2</strong>, calibrated on the snapshot itself</p>
+      <p class="sub">Pre-token protocols, ranked by implied value — model <strong>radar-3</strong>, calibrated on the snapshot itself</p>
     </div>
   </div>
   <dl class="meta" id="meta"></dl>
@@ -48,6 +48,7 @@
         <th data-sort="change_7d" class="num">7d</th>
         <th data-sort="age_days" class="num">Age</th>
         <th data-sort="peer_multiple" class="num">Peer ×</th>
+        <th data-sort="stability_multiplier" class="num">Stab.</th>
       </tr>
     </thead>
     <tbody id="rows"></tbody>
@@ -57,12 +58,13 @@
 
 <section class="method" aria-label="How the model works">
   <h2>How the value is worked out</h2>
-  <p class="formula">implied = TVL × peer&nbsp;multiple × growth × maturity × breadth</p>
+  <p class="formula">implied = TVL × peer&nbsp;multiple × growth × stability × maturity × breadth</p>
   <ul class="factors">
-    <li><strong>Peer multiple</strong> — the median market-cap&nbsp;/&nbsp;TVL of the tokenised protocols in the same category (at least 3 peers, else the global median). Market cap here is circulating, not fully diluted, so the multiple is a floor, never a forecast.</li>
-    <li><strong>Growth</strong> — the protocol's 7-day TVL change, clamped to −50…+150%, at 0.6% of value per point.</li>
-    <li><strong>Maturity</strong> — saturating with age: 0.70 + 0.30 × age&nbsp;/&nbsp;(age&nbsp;+&nbsp;365). A year running with no token gets most of the way there.</li>
-    <li><strong>Breadth</strong> — +2% per extra chain, up to 8 extra chains.</li>
+    <li><strong>Peer multiple</strong> — the median market-cap&nbsp;/&nbsp;TVL of the tokenised protocols in the same category (at least 4 peers, else the global median, clamped 0.04–1.25×). Market cap here is circulating, not fully diluted, so the multiple is a floor, never a forecast.</li>
+    <li><strong>Growth</strong> — the protocol's 7-day TVL change, clamped to −50…+150%, asymmetric: gains add 0.5% of value per point, losses take 1.0% per point. A falling week hurts twice as much as a rising week helps.</li>
+    <li><strong>Stability</strong> — 1 − 0.2% per point of the week's absolute move, floored at 0.80. A wild week discounts the value; a calm week costs nothing.</li>
+    <li><strong>Maturity</strong> — saturating with age: 0.65 + 0.35 × age&nbsp;/&nbsp;(age&nbsp;+&nbsp;540). Eighteen months running with no token gets most of the way there.</li>
+    <li><strong>Breadth</strong> — +3% per extra chain, up to 6 extra chains.</li>
   </ul>
   <p>No protocol name is ever special-cased. The watchlist is the floor, never the ceiling: every rankable pre-token protocol in the snapshot is ranked, watchlist or not.</p>
   <h3>Peer calibration by category</h3>

@@ -96,6 +96,7 @@
         '<td>' + chg + '</td>' +
         '<td class="num">' + age(r.age_days) + '</td>' +
         '<td class="num">' + r.peer_multiple.toFixed(2) + '×</td>' +
+        '<td class="num">' + r.stability_multiplier.toFixed(2) + '</td>' +
         '</tr>';
     }).join('');
     $('count').textContent = rows.length + ' of ' + R.board_size + ' protocols shown. Click a row for its detail view and farm plan.';
@@ -117,7 +118,8 @@
     state.sel = slug;
     var steps = r.farm_steps || [];
     var math = '$' + r.tvl_usd.toLocaleString('en-US') + ' TVL × <b>' + r.peer_multiple.toFixed(3) +
-      '</b> peer × <b>' + r.growth_multiplier.toFixed(2) + '</b> growth × <b>' + r.maturity_multiplier.toFixed(2) +
+      '</b> peer × <b>' + r.growth_multiplier.toFixed(2) + '</b> growth × <b>' + r.stability_multiplier.toFixed(2) +
+      '</b> stability × <b>' + r.maturity_multiplier.toFixed(2) +
       '</b> maturity × <b>' + r.breadth_multiplier.toFixed(2) + '</b> breadth = <b>' + money(r.implied_value_usd) + '</b>';
     box.innerHTML =
       '<button class="close" id="closeDetail" type="button">Close ×</button>' +
@@ -129,10 +131,10 @@
       '<div><span>TVL</span><b>' + money(r.tvl_usd) + '</b></div>' +
       '<div><span>7-day change</span><b>' + pct(r.change_7d) + '</b></div>' +
       '<div><span>Age</span><b>' + age(r.age_days) + '</b></div>' +
-      '<div><span>Peer multiple</span><b>' + r.peer_multiple.toFixed(3) + '× (' + r.peer_count + ' peer' + (r.peer_count === 1 ? '' : 's') + (r.peer_count < 3 ? ', global fallback' : '') + ')</b></div>' +
+      '<div><span>Peer multiple</span><b>' + r.peer_multiple.toFixed(3) + '× (' + r.peer_count + ' peer' + (r.peer_count === 1 ? '' : 's') + (r.peer_count < 4 ? ', global fallback' : '') + ')</b></div>' +
       '</div>' +
       '<p class="math">' + math + '</p>' +
-      '<h3>Farm plan — 7 steps</h3>' +
+      '<h3>Farm plan — 8 steps</h3>' +
       '<ol class="steps">' + steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>';
     box.hidden = false;
     $('closeDetail').onclick = function () { showDetail(null); };
@@ -166,7 +168,7 @@
   $('peers').innerHTML = R.peers.map(function (p) {
     return '<tr><td>' + esc(p.category) + '</td><td class="num">' + p.peer_count + '</td>' +
       '<td class="num">' + p.median_multiple.toFixed(3) + '×</td>' +
-      '<td>' + (p.fallback ? 'global median (under 3 peers)' : 'category median') + '</td></tr>';
+      '<td>' + (p.fallback ? 'global median (under 4 peers)' : 'category median') + '</td></tr>';
   }).join('');
   $('live').innerHTML = R.live.map(function (p) {
     return '<li>' + esc(p.name) + ' <span class="mcap">' + money(p.mcap_usd || 0) + ' mcap · ' + money(p.tvl_usd) + ' TVL</span></li>';

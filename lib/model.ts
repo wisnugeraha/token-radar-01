@@ -2,23 +2,28 @@
 import { farmSteps, stepText } from './farm.ts';
 //
 // A pre-token protocol is worth what the market already pays for the same
-// kind of business, scaled by its own size, momentum, age and reach. The
-// calibration comes from the snapshot itself: for every category, the
-// median market-cap / TVL of the tokenised protocols in that category.
+// kind of business, scaled by its own size, momentum, steadiness, age and
+// reach. The calibration comes from the snapshot itself: for every category,
+// the median market-cap / TVL of the tokenised protocols in that category.
 // No protocol name is ever special-cased. Ranked rows are plausible launch
 // candidates under the watchlist's own rule: no wrapped, staked or bridged
 // product of a token that already trades, no exchange, no versioned pool.
 //
 //   peer       = median(mcap_usd / tvl_usd) of tokenised peers in the
-//                protocol's category (needs n >= 3), else the global
-//                median; clamped to [0.05, 1.50]
-//   growth     = clamp(change_7d, -50, 150) per cent
-//   growthMul  = 1 + 0.006 * growth
-//   maturity   = 0.70 + 0.30 * age / (age + 365)   (saturating: a year in
-//                gets most of the way; age unknown falls back to the
-//                median age of pre-token protocols, computed, not guessed)
-//   breadth    = 1 + 0.02 * min(max(chains - 1, 0), 8)
-//   implied    = max(1, round(tvl_usd * peer * growthMul * maturity * breadth))
+//                protocol's category (needs n >= 4), else the global
+//                median; clamped to [0.04, 1.25]
+//   growth     = clamp(change_7d, -50, 150) per cent, asymmetric: gains
+//                add 0.5% of value per point, losses take 1.0% per point
+//                (a falling week hurts twice as much as a rising week helps)
+//   growthMul  = 1 + 0.005 * max(growth, 0) + 0.010 * min(growth, 0)
+//   stability  = 1 - 0.002 * min(|change_7d|, 100), floored at 0.80: a wild
+//                week discounts the value, a calm week costs nothing
+//   maturity   = 0.65 + 0.35 * age / (age + 540)   (saturating: eighteen
+//                months in gets most of the way; age unknown falls back to
+//                the median age of pre-token protocols, computed, not guessed)
+//   breadth    = 1 + 0.03 * min(max(chains - 1, 0), 6)
+//   implied    = max(1, round(tvl_usd * peer * growthMul * stability
+//                * maturity * breadth))
 //
 // Market cap here is circulating market cap, not fully diluted value, so
 // the peer multiple is a floor on what a tokenised peer is worth per TVL
@@ -56,7 +61,10 @@ export interface ModelConstants {
   peer_cap: number;
   growth_floor: number;
   growth_cap: number;
-  growth_weight: number;
+  growth_weight_up: number;
+  growth_weight_down: number;
+  stability_weight: number;
+  stability_floor: number;
   maturity_floor: number;
   maturity_range: number;
   maturity_half_life_days: number;
@@ -65,21 +73,24 @@ export interface ModelConstants {
 }
 
 export const MODEL: ModelConstants = {
-  peer_min_count: 3,
-  peer_floor: 0.05,
-  peer_cap: 1.5,
+  peer_min_count: 4,
+  peer_floor: 0.04,
+  peer_cap: 1.25,
   growth_floor: -50,
   growth_cap: 150,
-  growth_weight: 0.006,
-  maturity_floor: 0.7,
-  maturity_range: 0.3,
-  maturity_half_life_days: 365,
-  breadth_per_chain: 0.02,
-  breadth_max_chains: 8,
+  growth_weight_up: 0.005,
+  growth_weight_down: 0.01,
+  stability_weight: 0.002,
+  stability_floor: 0.8,
+  maturity_floor: 0.65,
+  maturity_range: 0.35,
+  maturity_half_life_days: 540,
+  breadth_per_chain: 0.03,
+  breadth_max_chains: 6,
 };
 
 /** The model's version label: the dashboard names it. */
-export const MODEL_VERSION = 'radar-2';
+export const MODEL_VERSION = 'radar-3';
 
 /** How many live-token protocols the Live view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -113,6 +124,7 @@ export interface BoardRow {
     peer_fallback: boolean;
     growth_pct: number;
     growth_multiplier: number;
+    stability_multiplier: number;
     maturity_multiplier: number;
     breadth_multiplier: number;
     age_days: number | null;
@@ -135,6 +147,7 @@ export interface RadarRow {
   peer_multiple: number;
   peer_count: number;
   growth_multiplier: number;
+  stability_multiplier: number;
   maturity_multiplier: number;
   breadth_multiplier: number;
   farm_steps: string[];
@@ -280,7 +293,7 @@ export function medianPreTokenAge(snapshot: Snapshot): number {
 
 const round4 = (n: number): number => Math.round(n * 1e4) / 1e4;
 
-/** The four factors and the implied value one protocol gets under `model`. */
+/** The five factors and the implied value one protocol gets under `model`. */
 export function impliedValue(
   protocol: SnapshotProtocol,
   asOf: string,
@@ -294,6 +307,7 @@ export function impliedValue(
   peerFallback: boolean;
   growthPct: number;
   growthMult: number;
+  stabilityMult: number;
   maturityMult: number;
   breadthMult: number;
   age: number | null;
@@ -301,13 +315,16 @@ export function impliedValue(
   const age = ageDays(asOf, protocol.listed_at);
   const rawGrowth = finite(protocol.change_7d, 0);
   const growthPct = Math.min(model.growth_cap, Math.max(model.growth_floor, rawGrowth));
-  const growthMult = 1 + model.growth_weight * growthPct;
+  const growthMult =
+    1 + model.growth_weight_up * Math.max(growthPct, 0) + model.growth_weight_down * Math.min(growthPct, 0);
+  const swing = protocol.change_7d === null ? 0 : Math.min(Math.abs(protocol.change_7d), 100);
+  const stabilityMult = Math.max(model.stability_floor, 1 - model.stability_weight * swing);
   const ageForModel = age ?? fallbackAge;
   const maturityMult = model.maturity_floor + model.maturity_range * (ageForModel / (ageForModel + model.maturity_half_life_days));
   const extraChains = Math.min(Math.max(protocol.chains.length - 1, 0), model.breadth_max_chains);
   const breadthMult = 1 + model.breadth_per_chain * extraChains;
   const peer = peers.byCategory.get(protocol.category ?? 'Uncategorised') ?? { multiple: peers.global.multiple, count: 0, fallback: true };
-  const implied = Math.max(1, Math.round(protocol.tvl_usd * peer.multiple * growthMult * maturityMult * breadthMult));
+  const implied = Math.max(1, Math.round(protocol.tvl_usd * peer.multiple * growthMult * stabilityMult * maturityMult * breadthMult));
   return {
     implied,
     peerMultiple: round4(peer.multiple),
@@ -315,6 +332,7 @@ export function impliedValue(
     peerFallback: peer.fallback,
     growthPct,
     growthMult: round4(growthMult),
+    stabilityMult: round4(stabilityMult),
     maturityMult: round4(maturityMult),
     breadthMult: round4(breadthMult),
     age,
@@ -367,6 +385,7 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
       peer_fallback: s.peerFallback,
       growth_pct: s.growthPct,
       growth_multiplier: s.growthMult,
+      stability_multiplier: s.stabilityMult,
       maturity_multiplier: s.maturityMult,
       breadth_multiplier: s.breadthMult,
       age_days: s.age,
@@ -408,6 +427,7 @@ export function radarRow(row: BoardRow): RadarRow {
     peer_multiple: row.model.peer_multiple,
     peer_count: row.model.peer_count,
     growth_multiplier: row.model.growth_multiplier,
+    stability_multiplier: row.model.stability_multiplier,
     maturity_multiplier: row.model.maturity_multiplier,
     breadth_multiplier: row.model.breadth_multiplier,
     farm_steps: row.farm_steps,

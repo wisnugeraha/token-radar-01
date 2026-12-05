@@ -21,28 +21,28 @@ function chainOf(p: SnapshotProtocol): string {
 
 /** How much capital one farm position needs, from the protocol's own TVL. */
 function capitalFor(p: SnapshotProtocol): number {
-  if (p.tvl_usd >= 5_000_000_000) return 500;
-  if (p.tvl_usd >= 1_000_000_000) return 250;
-  if (p.tvl_usd >= 250_000_000) return 150;
-  if (p.tvl_usd >= 50_000_000) return 100;
-  return 50;
+  if (p.tvl_usd >= 5_000_000_000) return 600;
+  if (p.tvl_usd >= 1_000_000_000) return 300;
+  if (p.tvl_usd >= 250_000_000) return 180;
+  if (p.tvl_usd >= 50_000_000) return 120;
+  return 60;
 }
 
 /** Gas for one transaction on this position's size. */
 function gasFor(capital: number): number {
-  if (capital >= 500) return 10;
-  if (capital >= 250) return 8;
-  if (capital >= 150) return 6;
-  if (capital >= 100) return 5;
+  if (capital >= 600) return 12;
+  if (capital >= 300) return 9;
+  if (capital >= 180) return 7;
+  if (capital >= 120) return 5;
   return 4;
 }
 
 /** How long to hold, from the protocol's age: younger protocols get a longer qualifying window. */
 function holdDaysFor(age: number | null): number {
-  if (age === null) return 60;
-  if (age < 180) return 90;
-  if (age < 540) return 60;
-  return 45;
+  if (age === null) return 75;
+  if (age < 180) return 100;
+  if (age < 540) return 75;
+  return 50;
 }
 
 /** The category's primary action, in words a farmer can follow. */
@@ -90,7 +90,7 @@ function secondAction(p: SnapshotProtocol, capital: number, chain: string): stri
 }
 
 /**
- * A protocol's farm plan: seven steps, each an action with a cost and a time. The plan is derived
+ * A protocol's farm plan: eight steps, each an action with a cost and a time. The plan is derived
  * from the protocol's own record (category, chains, TVL, age), never from a hand-written list of names.
  */
 export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
@@ -102,7 +102,7 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
   const second = secondAction(p, capital, chain);
   return [
     {
-      text: `Open a fresh wallet that holds only the funds you plan to farm, and write its seed phrase on paper kept offline.`,
+      text: `Open a fresh wallet used only for this farm, and write its seed phrase on paper kept offline — never store it in a screenshot or a cloud note.`,
       cost: 'under $3 of gas for the first transaction',
       time: '5 minutes',
     },
@@ -127,7 +127,12 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
       time: `${hold} days`,
     },
     {
-      text: `Before you withdraw, open the protocol's own points or rewards page and check the activity is counted; never pay anyone to claim, and never follow a claim link from a chat or an ad.`,
+      text: `Once a month, read the protocol's docs and announcements for a points season, snapshot date or token date, and write the date in the farm log.`,
+      cost: 'no fee to read',
+      time: '15 minutes a month',
+    },
+    {
+      text: `Before you withdraw anything, open the protocol's own points or rewards page and confirm the activity is counted; never pay anyone to claim for you, and never follow a claim link from a chat or an ad.`,
       cost: 'no fee to check',
       time: '10 minutes',
     },
